@@ -1,16 +1,19 @@
+
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { getQuestionsForFlight, Flight } from '@/lib/game-data';
+import { getQuestionsForFlight, Flight, ClueQuestion } from '@/lib/game-data';
 import { fetchLiveFlight } from '@/app/actions/flight';
+import { fetchLocationContext } from '@/app/actions/location';
 import MapDisplay from '@/components/game/MapDisplay';
 import QuestionPanel from '@/components/game/QuestionPanel';
 import GuessForm from '@/components/game/GuessForm';
 import ResultModal from '@/components/game/ResultModal';
-import { Cloud, Plane, Info, Loader2 } from 'lucide-react';
+import { Cloud, Plane, Info, Loader2, MapPin } from 'lucide-react';
 
 export default function FlightPathGame() {
   const [currentFlight, setCurrentFlight] = useState<Flight | null>(null);
+  const [locationContext, setLocationContext] = useState<any>(null);
   const [askedIndices, setAskedIndices] = useState<Set<number>>(new Set());
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [lastGuess, setLastGuess] = useState({ origin: '', destination: '' });
@@ -28,6 +31,11 @@ export default function FlightPathGame() {
     try {
       const flight = await fetchLiveFlight();
       setCurrentFlight(flight);
+      
+      // Fetch location context from SerpApi based on live coordinates
+      const context = await fetchLocationContext(flight.lat, flight.lng);
+      setLocationContext(context);
+      
       setAskedIndices(new Set());
       setIsModalOpen(false);
       setLastGuess({ origin: '', destination: '' });
@@ -39,8 +47,24 @@ export default function FlightPathGame() {
   };
 
   const questions = useMemo(() => {
-    return currentFlight ? getQuestionsForFlight(currentFlight) : [];
-  }, [currentFlight]);
+    if (!currentFlight) return [];
+    const baseQuestions = getQuestionsForFlight(currentFlight);
+    
+    // Add a dynamic question if SerpApi returned data
+    if (locationContext && locationContext.nearby && locationContext.nearby.length > 0) {
+      const landmark = locationContext.nearby[0];
+      const landmarkQuestion: ClueQuestion = {
+        id: 'serp_landmark',
+        text: `Which notable landmark or feature is currently visible below the aircraft?`,
+        options: [landmark.name, 'The Great Sphinx', 'Eiffel Tower', 'Golden Gate Bridge'].sort(() => Math.random() - 0.5),
+        answer: landmark.name
+      };
+      // Insert as the 3rd question for variety
+      baseQuestions.splice(2, 0, landmarkQuestion);
+    }
+    
+    return baseQuestions;
+  }, [currentFlight, locationContext]);
 
   const handleAskQuestion = (index: number) => {
     setAskedIndices((prev) => new Set([...Array.from(prev), index]));
@@ -51,17 +75,17 @@ export default function FlightPathGame() {
     
     setIsSubmitting(true);
     
-    // Simulate some "analysis" time
     setTimeout(() => {
+      const normalize = (s: string) => s.toLowerCase().trim();
       const correctOrigin = 
-        origin.toLowerCase() === currentFlight.originCity.toLowerCase() || 
-        origin.toLowerCase() === currentFlight.origin.toLowerCase() ||
-        currentFlight.originCity.toLowerCase().includes(origin.toLowerCase());
+        normalize(origin) === normalize(currentFlight.originCity) || 
+        normalize(origin) === normalize(currentFlight.origin) ||
+        normalize(currentFlight.originCity).includes(normalize(origin));
       
       const correctDest = 
-        destination.toLowerCase() === currentFlight.destinationCity.toLowerCase() || 
-        destination.toLowerCase() === currentFlight.destination.toLowerCase() ||
-        currentFlight.destinationCity.toLowerCase().includes(destination.toLowerCase());
+        normalize(destination) === normalize(currentFlight.destinationCity) || 
+        normalize(destination) === normalize(currentFlight.destination) ||
+        normalize(currentFlight.destinationCity).includes(normalize(destination));
 
       setIsCorrect({ origin: correctOrigin, destination: correctDest });
       setLastGuess({ origin, destination });
@@ -75,8 +99,8 @@ export default function FlightPathGame() {
       <div className="min-h-screen flex flex-col items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">
           <Loader2 className="w-12 h-12 text-secondary animate-spin" />
-          <h2 className="text-xl font-bold text-secondary animate-pulse uppercase tracking-widest">
-            Contacting Global Air Control...
+          <h2 className="text-xl font-bold text-secondary animate-pulse uppercase tracking-widest text-center px-4">
+            Triangulating Position via Satellite...
           </h2>
         </div>
       </div>
@@ -98,7 +122,7 @@ export default function FlightPathGame() {
           </h1>
         </div>
         <p className="text-muted-foreground font-medium flex items-center gap-2">
-          <Cloud className="w-4 h-4" /> Identify the route of this live aircraft
+          <Cloud className="w-4 h-4" /> Real-time geoguesser using live aviation data
         </p>
       </header>
 
@@ -115,17 +139,30 @@ export default function FlightPathGame() {
             />
           </div>
           
+          {/* Location Badge (SerpApi data) */}
+          {locationContext && (
+            <div className="flex items-center gap-3 p-4 bg-white/40 backdrop-blur-sm rounded-2xl border border-white/50 shadow-sm">
+              <div className="p-2 bg-primary/20 rounded-lg">
+                <MapPin className="w-5 h-5 text-primary" />
+              </div>
+              <div>
+                <span className="text-[10px] font-black uppercase text-muted-foreground block">Intercepted Intel</span>
+                <span className="text-sm font-bold text-secondary">AIRCRAFT IS CURRENTLY OVER: {locationContext.placeName}</span>
+              </div>
+            </div>
+          )}
+
           {/* Instructions Desktop */}
           <div className="hidden lg:flex items-start gap-4 p-4 glass-morphism rounded-2xl border-none">
             <div className="p-2 bg-secondary/10 rounded-lg">
               <Info className="w-5 h-5 text-secondary" />
             </div>
             <div className="text-sm">
-              <h3 className="font-bold text-secondary">HOW TO PLAY</h3>
+              <h3 className="font-bold text-secondary uppercase tracking-tight">Mission Briefing</h3>
               <p className="text-muted-foreground">
-                We've intercepted a real-world flight currently in the air. 
-                Ask up to 5 strategic questions to reveal clues about its journey. 
-                Submit the origin and destination city or airport code to score!
+                Ask strategic questions to reveal clues about this live flight. 
+                Use the geography of the radar and intelligence reports (SerpApi data) 
+                to deduce the flight's origin and destination.
               </p>
             </div>
           </div>
@@ -149,7 +186,7 @@ export default function FlightPathGame() {
           <div className="flex justify-between items-center p-4 glass-morphism rounded-2xl text-xs font-bold uppercase tracking-wider text-muted-foreground">
             <div className="flex flex-col">
               <span>Flight ID</span>
-              <span className="text-secondary">{currentFlight.callsign}</span>
+              <span className="text-secondary font-mono">{currentFlight.callsign}</span>
             </div>
             <div className="flex flex-col text-right">
               <span>Ground Speed</span>
@@ -169,8 +206,8 @@ export default function FlightPathGame() {
         isCorrectDestination={isCorrect.destination}
       />
 
-      <footer className="mt-12 py-6 text-muted-foreground text-sm opacity-60">
-        &copy; {new Date().getFullYear()} FlightPath Puzzle. Real-time aviation geoguesser using live flight data.
+      <footer className="mt-12 py-6 text-muted-foreground text-sm opacity-60 text-center">
+        &copy; {new Date().getFullYear()} FlightPath Puzzle. Real-world aviation intelligence platform.
       </footer>
     </div>
   );
