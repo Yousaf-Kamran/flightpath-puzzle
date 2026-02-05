@@ -9,7 +9,7 @@ import MapDisplay from '@/components/game/MapDisplay';
 import QuestionPanel from '@/components/game/QuestionPanel';
 import GuessForm from '@/components/game/GuessForm';
 import ResultModal from '@/components/game/ResultModal';
-import { Cloud, Plane, Info, Loader2, MapPin } from 'lucide-react';
+import { Cloud, Plane, Info, Loader2, MapPin, ShieldAlert } from 'lucide-react';
 
 export default function FlightPathGame() {
   const [currentFlight, setCurrentFlight] = useState<Flight | null>(null);
@@ -55,7 +55,7 @@ export default function FlightPathGame() {
       const landmark = locationContext.nearby[0];
       const landmarkQuestion: ClueQuestion = {
         id: 'serp_landmark',
-        text: `Which notable landmark or feature is currently visible below the aircraft?`,
+        text: `Based on SIGINT, which feature is currently visible below the aircraft?`,
         options: [landmark.name, 'The Great Sphinx', 'Eiffel Tower', 'Golden Gate Bridge'].sort(() => Math.random() - 0.5),
         answer: landmark.name
       };
@@ -96,11 +96,11 @@ export default function FlightPathGame() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-background">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-950">
         <div className="flex flex-col items-center gap-4">
-          <Loader2 className="w-12 h-12 text-secondary animate-spin" />
-          <h2 className="text-xl font-bold text-secondary animate-pulse uppercase tracking-widest text-center px-4">
-            Triangulating Position via Satellite...
+          <Loader2 className="w-12 h-12 text-primary animate-spin" />
+          <h2 className="text-xl font-bold text-primary animate-pulse uppercase tracking-widest text-center px-4">
+            Triangulating Position via SIGINT...
           </h2>
         </div>
       </div>
@@ -122,7 +122,7 @@ export default function FlightPathGame() {
           </h1>
         </div>
         <p className="text-muted-foreground font-medium flex items-center gap-2">
-          <Cloud className="w-4 h-4" /> Real-time geoguesser using live aviation data
+          <Cloud className="w-4 h-4" /> Real-time geoguesser using SerpApi Intelligence
         </p>
       </header>
 
@@ -141,13 +141,13 @@ export default function FlightPathGame() {
           
           {/* Location Badge (SerpApi data) */}
           {locationContext && (
-            <div className="flex items-center gap-3 p-4 bg-white/40 backdrop-blur-sm rounded-2xl border border-white/50 shadow-sm">
+            <div className="flex items-center gap-3 p-4 bg-slate-900 text-white rounded-2xl border border-primary/30 shadow-2xl">
               <div className="p-2 bg-primary/20 rounded-lg">
-                <MapPin className="w-5 h-5 text-primary" />
+                <ShieldAlert className="w-5 h-5 text-primary" />
               </div>
               <div>
-                <span className="text-[10px] font-black uppercase text-muted-foreground block">Intercepted Intel</span>
-                <span className="text-sm font-bold text-secondary">AIRCRAFT IS CURRENTLY OVER: {locationContext.placeName}</span>
+                <span className="text-[10px] font-black uppercase text-primary/70 block">Intercepted Intel (SerpApi)</span>
+                <span className="text-sm font-bold text-white tracking-wide uppercase">AIRCRAFT IS CURRENTLY OVER: {locationContext.placeName}</span>
               </div>
             </div>
           )}
@@ -160,9 +160,9 @@ export default function FlightPathGame() {
             <div className="text-sm">
               <h3 className="font-bold text-secondary uppercase tracking-tight">Mission Briefing</h3>
               <p className="text-muted-foreground">
-                Ask strategic questions to reveal clues about this live flight. 
-                Use the geography of the radar and intelligence reports (SerpApi data) 
-                to deduce the flight's origin and destination.
+                The Google Maps SDK has been disabled to ensure operational stealth. 
+                Use the high-tech radar and SerpApi SIGINT reports to reveal clues about this live flight. 
+                Deduce the flight's origin and destination from intercepted geographic intelligence.
               </p>
             </div>
           </div>
@@ -189,8 +189,8 @@ export default function FlightPathGame() {
               <span className="text-secondary font-mono">{currentFlight.callsign}</span>
             </div>
             <div className="flex flex-col text-right">
-              <span>Ground Speed</span>
-              <span className="text-secondary">{currentFlight.speed} KTS</span>
+              <span>Intel Level</span>
+              <span className="text-secondary">CLASS 5 - SERPAPI</span>
             </div>
           </div>
         </div>
@@ -207,7 +207,7 @@ export default function FlightPathGame() {
       />
 
       <footer className="mt-12 py-6 text-muted-foreground text-sm opacity-60 text-center">
-        &copy; {new Date().getFullYear()} FlightPath Puzzle. Real-world aviation intelligence platform.
+        &copy; {new Date().getFullYear()} FlightPath Puzzle. Powered by SerpApi Global Intelligence.
       </footer>
     </div>
   );
