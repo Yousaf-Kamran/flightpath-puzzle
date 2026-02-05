@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { MOCK_FLIGHTS, getQuestionsForFlight, Flight } from '@/lib/game-data';
+import { getQuestionsForFlight, Flight } from '@/lib/game-data';
+import { fetchLiveFlight } from '@/app/actions/flight';
 import MapDisplay from '@/components/game/MapDisplay';
 import QuestionPanel from '@/components/game/QuestionPanel';
 import GuessForm from '@/components/game/GuessForm';
 import ResultModal from '@/components/game/ResultModal';
-import { Cloud, Plane, Info } from 'lucide-react';
+import { Cloud, Plane, Info, Loader2 } from 'lucide-react';
 
 export default function FlightPathGame() {
   const [currentFlight, setCurrentFlight] = useState<Flight | null>(null);
@@ -15,18 +16,26 @@ export default function FlightPathGame() {
   const [lastGuess, setLastGuess] = useState({ origin: '', destination: '' });
   const [isCorrect, setIsCorrect] = useState({ origin: false, destination: false });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   // Initialize game
   useEffect(() => {
     startNewGame();
   }, []);
 
-  const startNewGame = () => {
-    const randomFlight = MOCK_FLIGHTS[Math.floor(Math.random() * MOCK_FLIGHTS.length)];
-    setCurrentFlight(randomFlight);
-    setAskedIndices(new Set());
-    setIsModalOpen(false);
-    setLastGuess({ origin: '', destination: '' });
+  const startNewGame = async () => {
+    setIsLoading(true);
+    try {
+      const flight = await fetchLiveFlight();
+      setCurrentFlight(flight);
+      setAskedIndices(new Set());
+      setIsModalOpen(false);
+      setLastGuess({ origin: '', destination: '' });
+    } catch (error) {
+      console.error("Game initialization error:", error);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const questions = useMemo(() => {
@@ -42,15 +51,17 @@ export default function FlightPathGame() {
     
     setIsSubmitting(true);
     
-    // Simulate API delay
+    // Simulate some "analysis" time
     setTimeout(() => {
       const correctOrigin = 
         origin.toLowerCase() === currentFlight.originCity.toLowerCase() || 
-        origin.toLowerCase() === currentFlight.origin.toLowerCase();
+        origin.toLowerCase() === currentFlight.origin.toLowerCase() ||
+        currentFlight.originCity.toLowerCase().includes(origin.toLowerCase());
       
       const correctDest = 
         destination.toLowerCase() === currentFlight.destinationCity.toLowerCase() || 
-        destination.toLowerCase() === currentFlight.destination.toLowerCase();
+        destination.toLowerCase() === currentFlight.destination.toLowerCase() ||
+        currentFlight.destinationCity.toLowerCase().includes(destination.toLowerCase());
 
       setIsCorrect({ origin: correctOrigin, destination: correctDest });
       setLastGuess({ origin, destination });
@@ -58,6 +69,19 @@ export default function FlightPathGame() {
       setIsModalOpen(true);
     }, 1500);
   };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="w-12 h-12 text-secondary animate-spin" />
+          <h2 className="text-xl font-bold text-secondary animate-pulse uppercase tracking-widest">
+            Contacting Global Air Control...
+          </h2>
+        </div>
+      </div>
+    );
+  }
 
   if (!currentFlight) return null;
 
@@ -99,8 +123,9 @@ export default function FlightPathGame() {
             <div className="text-sm">
               <h3 className="font-bold text-secondary">HOW TO PLAY</h3>
               <p className="text-muted-foreground">
-                Ask up to 5 strategic questions to reveal clues. Once you're confident, 
-                submit the origin and destination city or airport code. Good luck!
+                We've intercepted a real-world flight currently in the air. 
+                Ask up to 5 strategic questions to reveal clues about its journey. 
+                Submit the origin and destination city or airport code to score!
               </p>
             </div>
           </div>
@@ -145,7 +170,7 @@ export default function FlightPathGame() {
       />
 
       <footer className="mt-12 py-6 text-muted-foreground text-sm opacity-60">
-        &copy; {new Date().getFullYear()} FlightPath Puzzle. Real-time aviation geoguesser.
+        &copy; {new Date().getFullYear()} FlightPath Puzzle. Real-time aviation geoguesser using live flight data.
       </footer>
     </div>
   );
